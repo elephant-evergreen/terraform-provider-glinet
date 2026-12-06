@@ -2,7 +2,7 @@ Third-party software included in release executables.
 Source versions are recorded below and in go.mod/go.sum.
 
 ========================================================================
-filippo.io/age v1.3.2
+filippo.io/age v1.4.0
 
 LICENSE
 
