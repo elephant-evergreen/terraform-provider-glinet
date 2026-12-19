@@ -16,6 +16,7 @@ Manage the stock AdGuard Home integration switch. The AdGuard Home YAML configur
 ### Optional
 
 - `delete_behavior` (String) Destroy behavior. `forget` releases Terraform ownership and preserves the UCI section; `delete` removes a Terraform-created named section. Firmware-owned anonymous sections are always preserved.
+- `dns_enabled` (Boolean) Redirect client DNS across all networks directly to AdGuard Home. This bypasses dnsmasq. Leave false for selective redirects. Omit to preserve the existing setting.
 - `enabled` (Boolean) Enable AdGuard Home integration.
 - `override_vpn` (Boolean) Let AdGuard Home DNS bypass VPN DNS.
 

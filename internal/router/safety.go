@@ -196,6 +196,10 @@ func after(source, marker string) string {
 }
 
 func (c *Client) checkConfigurationSafety(ctx context.Context, config Configuration) error {
+	return c.checkChangeSafety(ctx, config, config)
+}
+
+func (c *Client) checkChangeSafety(ctx context.Context, config, changes Configuration) error {
 	needsState := hasPackage(config, "network") || hasPackage(config, "wireless") || hasPackage(config, "firewall") || hasPackage(config, "dhcp") || hasPackage(config, "eth_ports_config_map")
 	var state uciState
 	if needsState {
@@ -220,7 +224,7 @@ func (c *Client) checkConfigurationSafety(ctx context.Context, config Configurat
 			return err
 		}
 	}
-	needsEnvironment := hasPackage(config, "network") || hasPackage(config, "firewall") || hasDHCPHost(config) || hasPackage(config, "gl-dns-v2")
+	needsEnvironment := hasPackage(config, "network") || hasPackage(config, "firewall") || hasDHCPHost(config) || hasPackage(config, "gl-dns-v2") || hasDHCPDNS(changes)
 	var environment safetyEnvironment
 	if needsEnvironment {
 		var err error
@@ -247,7 +251,7 @@ func (c *Client) checkConfigurationSafety(ctx context.Context, config Configurat
 			return err
 		}
 	}
-	if hasPackage(config, "gl-dns-v2") || hasDHCPDNS(config) {
+	if hasPackage(changes, "gl-dns-v2") || hasDHCPDNS(changes) {
 		if environment.AdGuardEnabled == "1" && environment.AdGuardDNS == "1" {
 			return errors.New("AdGuard Home owns DNS. Resolve DNS ownership outside Terraform before applying.")
 		}

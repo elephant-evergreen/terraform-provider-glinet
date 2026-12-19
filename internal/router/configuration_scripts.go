@@ -29,12 +29,28 @@ type reloadPlan struct {
 	Services        []serviceAction
 }
 
+const restoreWirelessIPv6 = `if [ "$(uci -q get glipv6.globals.enabled || true)" = 0 ] && [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6)" = 1 ] && [ "$(cat /proc/sys/net/ipv6/conf/default/disable_ipv6)" = 1 ]; then
+  idx=0
+  while uci -q get "wireless.@wifi-iface[$idx]" >/dev/null; do
+    section="wireless.@wifi-iface[$idx]"
+    idx=$((idx+1))
+    [ "$(uci -q get "$section.terraform_owner" || true)" = 1 ] || continue
+    [ "$(uci -q get "$section.mode" || true)" = ap ] || continue
+    dev=$(uci -q get "$section.ifname" || true)
+    case "$dev" in ''|*[!a-zA-Z0-9_-]*|lo) continue;; esac
+    [ -d "/sys/class/net/$dev/brport" ] || continue
+    flag="/proc/sys/net/ipv6/conf/$dev/disable_ipv6"
+    if [ -f "$flag" ] && [ "$(cat "$flag")" = 0 ]; then echo 1 > "$flag" || exit 75; fi
+  done
+fi
+`
+
 func configurationReload(plan reloadPlan) string {
 	script := ""
 	if plan.Reboot {
 		script += "/etc/init.d/network reload\n/etc/init.d/gl-vlan-port-map sync\n"
 	} else if plan.Wireless {
-		script += "wifi reload\n"
+		script += "wifi reload\n" + restoreWirelessIPv6
 	}
 	if plan.DNS {
 		script += dnsRefresh

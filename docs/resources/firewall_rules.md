@@ -73,6 +73,7 @@ Optional:
 - `enabled` (Boolean) Whether the rule is active.
 - `existing` (Boolean) When true, preserve the current rule content and manage only its order. Use this for stock rules that are not fully managed by Terraform.
 - `family` (String) Address family: `ipv4`, `ipv6`, or `any`.
+- `log_limit` (String) Match rate for a LOG rule, for example 5/minute. Place a separate unrestricted rejection rule after it to enforce policy.
 - `protocols` (Set of String) Protocols, such as `tcp`, `udp`, `icmp`, or `all`.
 - `src` (String) Source zone, `*`, or empty.
 - `src_ips` (Set of String) Source addresses or CIDRs.

@@ -255,3 +255,19 @@ func TestManagedFirewallSectionsCanBeRemoved(t *testing.T) {
 		t.Fatalf("managed firewall removal was rejected: %v", err)
 	}
 }
+
+func TestAdGuardDNSOwnershipChecksOnlyDNSWrites(t *testing.T) {
+	client := newFixtureClient(runnerFunc(func(_ context.Context, script string) ([]byte, error) {
+		if strings.Contains(script, "GLINET_SAFETY_STATE") {
+			return []byte("{}"), nil
+		}
+		return []byte("@@adguard@@\n1\n1\n@@leases@@\n"), nil
+	}))
+	dns := Configuration{{Package: "dhcp", Type: "dnsmasq", Name: "config"}}
+	if err := client.checkChangeSafety(context.Background(), dns, dns); err == nil || !strings.Contains(err.Error(), "AdGuard Home owns DNS") {
+		t.Fatal(err)
+	}
+	if err := client.checkChangeSafety(context.Background(), dns, Configuration{{Package: "adguardhome", Type: "adguardhome", Name: "config"}}); err != nil {
+		t.Fatal(err)
+	}
+}

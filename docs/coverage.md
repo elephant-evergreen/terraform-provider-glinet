@@ -125,7 +125,7 @@ Firmware 4.11.x is the verified line. `mise run acceptance` runs the hardware su
 
 | Admin Panel setting | Provider | Status |
 | --- | --- | --- |
-| AdGuard Home | `glinet_adguard` | Managed: integration switch |
+| AdGuard Home | `glinet_adguard` | Managed: integration switch and direct DNS forwarding |
 | AdGuard Home YAML configuration | None | Out of scope: the file is not UCI and the integration owns it |
 | Dynamic DNS | `glinet_ddns` | Managed: service ports |
 | DDNS provider credentials | None | Out of scope: account-bound credentials |

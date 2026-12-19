@@ -23,6 +23,10 @@ import (
 // resource's own validation accepts, so format-checked resources are actually
 // exercised instead of being rejected in every check.
 var propertyHints = map[string][]string{
+	"src_ip":    {"192.0.2.8", "192.0.2.0/24"},
+	"src_mac":   {"02:00:00:00:00:01", "02:00:00:00:00:02"},
+	"log_proto": {"tcp", "udp"},
+	"log_ip":    {"192.0.2.9", "2001:db8::1"},
 	"mac":       {"02:00:00:00:00:01", "02:00:00:00:00:02"},
 	"ip":        {"192.0.2.10", "192.0.2.11"},
 	"target":    {"192.0.2.0/24", "2001:db8::/32", "10.0.0.0/8"},

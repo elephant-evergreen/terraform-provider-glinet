@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -410,6 +411,67 @@ func TestProbeTransactionOutcome(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("probe %q = %v, want %v", input, got, want)
+		}
+	}
+}
+
+func TestDNSAndLogActivation(t *testing.T) {
+	adg := Section{Package: "adguardhome", Type: "adguardhome", Name: "config", Options: map[string]string{"enabled": "1", "dns_enabled": "0"}}
+	if err := ValidateConfiguration(Configuration{adg}); err != nil {
+		t.Fatal(err)
+	}
+	plan := applyConfigurationPlan(reloadPlan{}, Configuration{adg}, Configuration{{}})
+	if !networkDisruptionRequired(plan) || !strings.Contains(configurationReload(plan), "/etc/init.d/adguardhome restart") {
+		t.Fatal(plan)
+	}
+	sys := Section{Package: "system", Type: "system", Options: map[string]string{"log_ip": "192.0.2.2"}}
+	plan = applyConfigurationPlan(reloadPlan{}, Configuration{sys}, Configuration{{}})
+	if !strings.Contains(configurationReload(plan), "/etc/init.d/log reload") {
+		t.Fatal(plan)
+	}
+}
+
+func TestWirelessIPv6Restoration(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"all", "default", "radio0", "radio1", "radio2"} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(dir, "brport"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		flag := "0"
+		if name == "all" || name == "default" {
+			flag = "1"
+		}
+		if err := os.WriteFile(filepath.Join(dir, "disable_ipv6"), []byte(flag), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := strings.NewReplacer("/proc/sys/net/ipv6/conf", root, "/sys/class/net", root).Replace(restoreWirelessIPv6)
+	for _, global := range []string{"1", "0"} {
+		cmd := exec.Command("sh", "-eu", "-c", `uci(){
+ case "$3" in
+ glipv6.globals.enabled) echo "$enabled";;
+ *"[3]") return 1;;
+ *"[1].terraform_owner") echo 0;;
+ *.terraform_owner) echo 1;;
+ *"[2].mode") echo sta;;
+ *.mode) echo ap;;
+ *.ifname) echo "radio$((idx-1))";;
+ esac
+ }
+ `+script)
+		cmd.Env = []string{"enabled=" + global, "PATH=/usr/bin:/bin"}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(string(out), err)
+		}
+		for _, dev := range []string{"radio0", "radio1", "radio2"} {
+			data, err := os.ReadFile(filepath.Join(root, dev, "disable_ipv6"))
+			if err != nil || (strings.TrimSpace(string(data)) == "1") != (global == "0" && dev == "radio0") {
+				t.Fatal(dev, global, string(data), err)
+			}
 		}
 	}
 }
