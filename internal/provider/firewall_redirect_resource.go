@@ -2,6 +2,9 @@ package provider
 
 import (
 	"fmt"
+	"net"
+	"net/netip"
+	"strings"
 
 	"github.com/elephant-evergreen/terraform-provider-glinet/internal/router"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -20,6 +23,8 @@ func NewFirewallRedirectResource() resource.Resource {
 		Attributes: map[string]schema.Attribute{
 			"name":           schema.StringAttribute{Required: true, MarkdownDescription: "Unique redirect name.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"src":            schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Source zone."},
+			"src_ip":         schema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Restrict the redirect to this source address or CIDR."},
+			"src_mac":        schema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Restrict the redirect to this source MAC address."},
 			"src_dport":      schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Source destination port."},
 			"dest":           schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Destination zone."},
 			"dest_ip":        schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Internal destination address."},
@@ -31,7 +36,7 @@ func NewFirewallRedirectResource() resource.Resource {
 			"reflection_src": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Reflection source: `internal`, `external`, or empty."},
 			"helper":         schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), MarkdownDescription: "Optional firewall helper."},
 		},
-		PreserveUnset: []string{"helper", "reflection_src"},
+		PreserveUnset: []string{"helper", "reflection_src", "src_ip", "src_mac"},
 		Selector: func(values map[string]attr.Value) (router.Section, error) {
 			name := stringOf(values, "name")
 			if name == "" {
@@ -39,9 +44,14 @@ func NewFirewallRedirectResource() resource.Resource {
 			}
 			options := map[string]string{
 				"name": name, "src": stringOf(values, "src"), "src_dport": stringOf(values, "src_dport"),
-				"src_ip": stringOf(values, "src_ip"), "src_mac": stringOf(values, "src_mac"),
+
 				"dest": stringOf(values, "dest"), "dest_ip": stringOf(values, "dest_ip"), "dest_port": stringOf(values, "dest_port"),
 				"proto": stringOf(values, "proto"), "target": stringOf(values, "target"), "enabled": boolString(boolOf(values, "enabled", true)),
+			}
+			for _, k := range []string{"src_ip", "src_mac"} {
+				if v, ok := knownString(values, k); ok {
+					options[k] = v
+				}
 			}
 			options["reflection"] = boolString(boolOf(values, "reflection", false))
 			options["reflection_src"] = stringOf(values, "reflection_src")
@@ -52,6 +62,8 @@ func NewFirewallRedirectResource() resource.Resource {
 			return map[string]attr.Value{
 				"name":           stringValue(section.Options["name"]),
 				"src":            stringValue(section.Options["src"]),
+				"src_ip":         stringValue(section.Options["src_ip"]),
+				"src_mac":        stringValue(section.Options["src_mac"]),
 				"src_dport":      stringValue(section.Options["src_dport"]),
 				"dest":           stringValue(section.Options["dest"]),
 				"dest_ip":        stringValue(section.Options["dest_ip"]),
@@ -74,6 +86,19 @@ func NewFirewallRedirectResource() resource.Resource {
 		Validate: func(values map[string]attr.Value) error {
 			if stringOf(values, "name") == "" {
 				return fmt.Errorf("name is required")
+			}
+			if ip := stringOf(values, "src_ip"); ip != "" {
+				if _, err := netip.ParseAddr(ip); err != nil {
+					if _, err := netip.ParsePrefix(ip); err != nil {
+						return fmt.Errorf("src_ip must be an IP address or prefix")
+					}
+				}
+			}
+			if mac := stringOf(values, "src_mac"); mac != "" {
+				hw, err := net.ParseMAC(mac)
+				if err != nil || len(hw) != 6 || !strings.EqualFold(hw.String(), mac) {
+					return fmt.Errorf("src_mac must be a colon-separated MAC address")
+				}
 			}
 			if stringOf(values, "target") != "DNAT" {
 				return fmt.Errorf("target must be DNAT")

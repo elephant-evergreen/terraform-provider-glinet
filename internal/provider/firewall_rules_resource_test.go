@@ -212,3 +212,20 @@ func TestReconcileFirewallRulesRenamesInChain(t *testing.T) {
 		t.Fatalf("expected the first rule to update rule_b in place: %+v", desired)
 	}
 }
+
+func TestFirewallLogRate(t *testing.T) {
+	input := firewallRuleInput{Name: "notice", Target: "LOG", LogLimit: "10/minute"}
+	s, err := firewallRuleSection(input)
+	if err != nil || s.Options["limit"] != input.LogLimit || firewallRuleInputFromSection(s).LogLimit != input.LogLimit {
+		t.Fatal(s, err)
+	}
+	input.Target = "REJECT"
+	if _, err := firewallRuleSection(input); err == nil {
+		t.Fatal("log limit must not throttle enforcement")
+	}
+	input.Target = "LOG"
+	input.LogLimit = "invalid"
+	if _, err := firewallRuleSection(input); err == nil {
+		t.Fatal("invalid rate accepted")
+	}
+}

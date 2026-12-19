@@ -19,8 +19,12 @@ Manage the stock OpenWrt `system` identity settings. Destroy releases ownership 
 - `cronloglevel` (Number) Cron log level; zero leaves it unset.
 - `delete_behavior` (String) Destroy behavior. `forget` releases Terraform ownership and preserves the UCI section; `delete` removes a Terraform-created named section. Firmware-owned anonymous sections are always preserved.
 - `hostname` (String) Router hostname.
+- `log_ip` (String) Remote syslog IP address. Set an empty string to remove it. Syslog traffic is unencrypted.
+- `log_port` (Number) Remote syslog port from 1 to 65535. The firmware defaults to 514.
 - `log_proto` (String) Log protocol: `udp`, `tcp`, or empty.
+- `log_remote` (Boolean) Enable remote logging when a destination is set. The firmware defaults to true.
 - `log_size` (Number) Log ring buffer size in KiB; zero leaves it unset.
+- `log_trailer_null` (Boolean) Separate TCP messages with a NUL byte.
 - `timezone` (String) IANA time zone, such as `Asia/Tokyo`.
 - `zonename` (String) Human-readable time zone name.
 

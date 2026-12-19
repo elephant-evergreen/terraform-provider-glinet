@@ -61,6 +61,8 @@ resource "glinet_firewall_redirect" "example" {
 - `reflection_src` (String) Reflection source: `internal`, `external`, or empty.
 - `src` (String) Source zone.
 - `src_dport` (String) Source destination port.
+- `src_ip` (String) Restrict the redirect to this source address or CIDR.
+- `src_mac` (String) Restrict the redirect to this source MAC address.
 - `target` (String) Target, normally DNAT.
 
 ### Read-Only

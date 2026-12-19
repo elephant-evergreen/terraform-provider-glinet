@@ -188,7 +188,6 @@ func (r *typedResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	}
 	preserveUnsetAttributes(values, config.Attributes(), stateValues, r.spec.PreserveUnset)
 	r.preserveIdentity(values, stateValues)
-	preserveOwner(values, stateValues)
 	if r.spec.ModifyPlan != nil {
 		updated, err := r.spec.ModifyPlan(values, config.Attributes(), stateValues, req.State.Raw.IsNull())
 		if err != nil {
@@ -197,6 +196,7 @@ func (r *typedResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		}
 		values = updated
 	}
+	preserveOwner(values, stateValues)
 	object, diagnostics := types.ObjectValue(r.attrTypes, values)
 	resp.Diagnostics.Append(diagnostics...)
 	if !resp.Diagnostics.HasError() {
@@ -206,8 +206,15 @@ func (r *typedResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 
 func preserveOwner(values, stateValues map[string]attr.Value) {
 	owner, ok := stateValues["owner"].(types.String)
-	if !ok || owner.IsNull() || owner.IsUnknown() || owner.ValueString() == "" {
+	if !ok || owner.IsUnknown() {
 		return
+	}
+	if owner.IsNull() || owner.ValueString() == "" {
+		for key, value := range values {
+			if key != "owner" && !value.Equal(stateValues[key]) {
+				return
+			}
+		}
 	}
 	values["owner"] = owner
 }

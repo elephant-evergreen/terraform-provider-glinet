@@ -384,6 +384,14 @@ func applyConfigurationPlan(plan reloadPlan, config, actual Configuration) reloa
 		case "firewall", "wan-access":
 			plan.Firewall = true
 		}
+		if s.Package == "system" && s.Type == "system" {
+			for _, key := range []string{"log_proto", "log_remote", "log_ip", "log_port", "log_size", "log_trailer_null"} {
+				if s.Options[key] != actual[i].Options[key] {
+					addService(&plan, serviceAction{Name: "log", Command: "reload"})
+					break
+				}
+			}
+		}
 		if service, ok := serviceFor(s); ok {
 			addService(&plan, service)
 		}
@@ -416,7 +424,7 @@ func (c *Client) writeConfiguration(ctx context.Context, config Configuration, s
 	if err != nil {
 		return err
 	}
-	if err := c.checkConfigurationSafety(ctx, safetyConfig); err != nil {
+	if err := c.checkChangeSafety(ctx, safetyConfig, config); err != nil {
 		return err
 	}
 	if secretsMatch {
@@ -750,7 +758,7 @@ var allowedOptions = func() map[string]map[string]bool {
 		"upnpd.upnpd":                       "enabled internal_iface external_iface secure_mode download upload log_output",
 		"sqm.queue":                         "interface enabled qdisc upload download script linklayer overhead qdisc_advanced ingress_ecn egress_ecn tcMPU",
 		"sqm.service":                       "enabled autorate upload download qdisc",
-		"adguardhome.adguardhome":           "enabled override_vpn",
+		"adguardhome.adguardhome":           "enabled override_vpn dns_enabled",
 		"tailscale.settings":                "port log_stdout log_stderr state_file",
 		"zerotier.zerotier":                 "enabled nat wan_nat",
 		"tor.global":                        "enable manual countries ipv6_intercept",

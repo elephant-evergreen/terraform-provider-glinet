@@ -44,7 +44,7 @@ var (
 	openvpnService     = serviceAction{Name: "openvpn", Process: "openvpn", EnabledCheck: `uci show openvpn 2>/dev/null | grep -q "\.enabled='1'"`}
 	tailscaleService   = serviceAction{Name: "tailscale"}
 	sqmService         = serviceAction{Name: "sqm"}
-	adguardService     = serviceAction{Name: "adguardhome", Process: "AdGuardHome", EnabledCheck: `[ "$(uci -q get adguardhome.config.enabled)" = 1 ]`}
+	adguardService     = serviceAction{Name: "adguardhome", Disruptive: true, Process: "AdGuardHome", EnabledCheck: `[ "$(uci -q get adguardhome.config.enabled)" = 1 ]`}
 	minidlnaService    = serviceAction{Name: "minidlna", Process: "minidlnad", EnabledCheck: `[ "$(uci -q get minidlna.config.enabled)" = 1 ]`}
 	upnpService        = serviceAction{Name: "miniupnpd", Process: "miniupnpd", EnabledCheck: `[ "$(uci -q get upnpd.config.enabled)" = 1 ]`}
 	zerotierService    = serviceAction{Name: "zerotier", Process: "zerotier-one", EnabledCheck: `[ "$(uci -q get zerotier.gl.enabled)" = 1 ]`}

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/elephant-evergreen/terraform-provider-glinet/internal/router"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -35,6 +36,7 @@ type firewallRuleInput struct {
 	Family    string
 	Target    string
 	Enabled   bool
+	LogLimit  string
 }
 
 func NewFirewallRulesResource() resource.Resource {
@@ -82,6 +84,7 @@ func firewallRuleAttributeTypes() map[string]attr.Type {
 		"family":     types.StringType,
 		"target":     types.StringType,
 		"enabled":    types.BoolType,
+		"log_limit":  types.StringType,
 	}
 }
 
@@ -144,6 +147,7 @@ func firewallRulesSchema() schema.Schema {
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			MarkdownDescription: "Target: ACCEPT, REJECT, DROP, or LOG.",
 		},
+		"log_limit": schema.StringAttribute{Optional: true, Computed: true, MarkdownDescription: "Match rate for a LOG rule, for example 5/minute. Place a separate unrestricted rejection rule after it to enforce policy."},
 		"enabled": schema.BoolAttribute{
 			Optional: true, Computed: true,
 			PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
@@ -234,6 +238,9 @@ func (r *firewallRulesResource) fillRuleDefaults(ctx context.Context, list types
 		}
 		if updated["target"].IsNull() {
 			updated["target"] = stringValue(defaultString(fill.Target, "REJECT"))
+		}
+		if updated["log_limit"].IsNull() {
+			updated["log_limit"] = stringValue(fill.LogLimit)
 		}
 		if updated["enabled"].IsNull() {
 			updated["enabled"] = boolValue(fill.Enabled)
@@ -403,6 +410,9 @@ func reconcileFirewallRules(planInputs, stateInputs []firewallRuleInput, actualR
 				if err != nil {
 					return nil, nil, err
 				}
+				if candidates[0].Options["target"] == "LOG" && input.Target != "LOG" {
+					section.Options["limit"] = ""
+				}
 				section.Name = candidates[0].Name
 				section.Match = nil
 				desired = append(desired, section)
@@ -482,10 +492,13 @@ func parseFirewallRuleInputs(ctx context.Context, list types.List) ([]firewallRu
 			Family:    stringOf(values, "family"),
 			Target:    stringOf(values, "target"),
 			Enabled:   boolOf(values, "enabled", true),
+			LogLimit:  stringOf(values, "log_limit"),
 		})
 	}
 	return inputs, diagnostics
 }
+
+var logRate = regexp.MustCompile(`^[1-9][0-9]{0,7}/(second|minute|hour|day)$`)
 
 func firewallRuleSection(input firewallRuleInput) (router.Section, error) {
 	family, target := input.Family, input.Target
@@ -510,6 +523,12 @@ func firewallRuleSection(input firewallRuleInput) (router.Section, error) {
 		"enabled": boolString(input.Enabled), "src": input.Src, "dest": input.Dest,
 		"proto": joinStrings(input.Protocols), "src_port": joinStrings(input.SrcPorts), "dest_port": joinStrings(input.DestPorts),
 		router.ManagedOption: "1",
+	}
+	if input.LogLimit != "" && (target != "LOG" || !logRate.MatchString(input.LogLimit)) {
+		return router.Section{}, fmt.Errorf("log_limit requires a LOG target and a positive rate such as 5/minute")
+	}
+	if target == "LOG" {
+		options["limit"] = input.LogLimit
 	}
 	section := router.Section{Package: "firewall", Type: "rule", Name: "@rule[0]", Match: map[string]string{"name": input.Name}, Options: options, Lists: map[string][]string{}}
 	for _, field := range []struct {
@@ -542,6 +561,9 @@ func firewallRuleInputFromSection(section router.Section) firewallRuleInput {
 		Target:    defaultString(section.Options["target"], "REJECT"),
 		Enabled:   section.Options["enabled"] != "0",
 	}
+	if input.Target == "LOG" {
+		input.LogLimit = section.Options["limit"]
+	}
 	if input.Name == "" {
 		input.Name = section.Name
 	}
@@ -566,5 +588,6 @@ func firewallRuleObject(input firewallRuleInput) (types.Object, diag.Diagnostics
 		"family":     stringValue(input.Family),
 		"target":     stringValue(input.Target),
 		"enabled":    boolValue(input.Enabled),
+		"log_limit":  stringValue(input.LogLimit),
 	})
 }
