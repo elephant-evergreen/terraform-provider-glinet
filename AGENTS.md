@@ -5,7 +5,7 @@ Read [docs/README.md](docs/README.md) for the architecture, ownership, testing, 
 ## Commands
 
 - Install the pinned tools: `mise install`.
-- Run the required checks: `mise run check`.
+- Run the full required check before publication: `mise run check:finish`.
 - Exercise the hardware acceptance suite against an explicitly authorized router: `GLINET_ACCEPTANCE=1 mise run acceptance`.
 - Run the robustness session with `mise run fuzz` (`FUZZTIME` changes the duration) and the benchmarks with `mise run bench`.
 - Regenerate the reference docs after schema or example changes: `go tool tfplugindocs generate --provider-name glinet`.
