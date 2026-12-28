@@ -3,7 +3,16 @@ go = "1.27.5"
 terraform = "1.17.3"
 
 [tasks.check]
-description = "Check formatting, modules, tests, build, and generated documentation"
+description = "Quick daily check: formatting, modules, vet, and provider tests"
+run = [
+  'test -z "$(gofmt -l main.go internal)"',
+  "go mod verify",
+  "go vet ./...",
+  "go test ./internal/provider",
+]
+
+[tasks."check:finish"]
+description = "Run the full final check: formatting, modules, race tests, build, generated documentation, and vulnerabilities"
 run = [
   'test -z "$(gofmt -l main.go internal)"',
   "go mod verify",
